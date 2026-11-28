@@ -396,6 +396,14 @@ hr { border: 0; height: 1px; background: var(--line); }
   color: var(--text-dim);
   font-size: var(--step-1);
 }
+.prose li > figure { margin-top: var(--space-4); }
+.prose figure img { width: 100%; border-radius: var(--radius); }
+.prose figcaption {
+  margin-top: var(--space-2);
+  color: var(--text-dim);
+  font-size: var(--step--1);
+  font-style: italic;
+}
 
 /* --- Feature row ---------------------------------------------------------- */
 .feature { display: grid; gap: var(--space-6); align-items: center; }

@@ -8,6 +8,13 @@
     <atom:link href="https://sparkofchaos.com/updates/feed.xml" rel="self" type="application/rss+xml"/>
     <!-- Newest first. Paste new items directly below this comment. -->
     <item>
+      <title>Ten minutes a day</title>
+      <link>https://sparkofchaos.com/updates/2026-11-28-ten-minutes-a-day.html</link>
+      <guid isPermaLink="true">https://sparkofchaos.com/updates/2026-11-28-ten-minutes-a-day.html</guid>
+      <pubDate>Sat, 28 Nov 2026 09:00:00 +0000</pubDate>
+      <description>We changed one number, the length of a day. Then everything else moved too.</description>
+    </item>
+    <item>
       <title>A first look at Fernweh</title>
       <link>https://sparkofchaos.com/updates/2026-10-29-a-first-look-at-fernweh.html</link>
       <guid isPermaLink="true">https://sparkofchaos.com/updates/2026-10-29-a-first-look-at-fernweh.html</guid>
