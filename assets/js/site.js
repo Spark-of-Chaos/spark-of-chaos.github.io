@@ -46,74 +46,114 @@
     });
   });
 
-  /* --- Footer fire canvas ------------------------------------------------ */
+  /* --- Footer fire ------------------------------------------------------- */
+  // Embers rise from the flame's base in a spiral: out to the right, round
+  // underneath (the front of the turn, drawn lower and larger), out to the
+  // left, then up, tightening as they climb. Each ember's colour runs along the
+  // logo's spark ramp (--spark-1 blue-green at the base to --spark-7 at the
+  // tip). Without JS or under reduced motion the static flame.svg shows instead.
   guard('fire', function () {
-    var canvas = document.getElementById('fire');
+    var canvas = document.querySelector('.site-footer__fire');
     if (!canvas || !canvas.getContext) return;
-    if (reduceMotion.matches) return; // CSS shows the static glyph instead
+    if (reduceMotion.matches) return;
 
+    // The ramp comes from the CSS tokens so no colour lives in this file.
+    var styles = getComputedStyle(document.documentElement);
+    var ramp = [];
+    for (var n = 1; n <= 7; n++) {
+      var hex = styles.getPropertyValue('--spark-' + n).trim();
+      if (/^#[0-9a-f]{6}$/i.test(hex)) {
+        ramp.push([1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16); }));
+      }
+    }
+    if (ramp.length < 2) return; // tokens missing: keep the static flame
+
+    var flame = canvas.parentNode.querySelector('.site-footer__flame');
+    if (flame) flame.hidden = true;
     canvas.hidden = false;
+
     var ctx = canvas.getContext('2d');
-    var W = (canvas.width = 160);
+    var W = (canvas.width = 160);  // 5x the 32x64 CSS box
     var H = (canvas.height = 320);
-    var COUNT = 150;
+    var CX = W / 2;
+    var BASE = 180;     // emitter: the flame's base, just below the text's centre
+    var RISE = 150;     // how far an ember climbs over its life
+    var RADIUS = 44;    // width of the first turn of the spiral
+    var TILT = 0.6;     // how far the front of a turn dips below the back
+    var TURNS = 1.6;    // turns per ember: right, under, left, up
+    var SPEED = 0.1;    // animation speed: 1 = original, lower is slower
+    var COUNT = 250;
+    var JITTER = 1;     // randomness: 0 = smooth spiral, 1 = lively, 2+ = wild
     var embers = [];
     var tick = 0;
     var raf = null;
     var onScreen = false;
 
-    function rand(min, max) { return Math.floor(Math.random() * (max - min + 1) + min); }
+    function rand(min, max) { return min + Math.random() * (max - min); }
 
-    function Ember() { this.reset(); }
+    function colourAt(t) {
+      var p = Math.min(t, 0.999) * (ramp.length - 1);
+      var i = Math.floor(p), f = p - i, a = ramp[i], b = ramp[i + 1];
+      return [0, 1, 2].map(function (k) { return Math.round(a[k] + (b[k] - a[k]) * f); }).join(', ');
+    }
+
+    function Ember() { this.reset(); this.age = Math.floor(rand(0, this.life)); }
     Ember.prototype.reset = function () {
-      this.startRadius = rand(5, 25);
-      this.radius = this.startRadius;
-      this.x = W / 2 + rand(-3, 3);
-      this.y = 173; // emitter sits high in the box; embers burn up from here
-      this.vx = 0;
-      this.vy = 0;
-      this.hue = rand(tick - 1, tick + 1); // cycles the spectrum over time
-      this.sat = rand(50, 100);
-      this.light = rand(20, 70);
-      this.startAlpha = rand(1, 10) / 100;
-      this.alpha = this.startAlpha;
-      this.decay = 0.1;
-      this.startLife = 7;
-      this.life = this.startLife;
-      this.lineWidth = rand(1, 3);
-    };
-    Ember.prototype.update = function () {
-      this.vx += rand(-100, 100) / 1500;
-      this.vy -= this.life / 50;
-      this.x += this.vx;
-      this.y += this.vy;
-      var ratio = this.life / this.startLife;
-      this.alpha = this.startAlpha * ratio;
-      this.radius = this.startRadius * ratio;
-      this.life -= this.decay;
-      if (this.life <= this.decay ||
-          this.x < -this.radius || this.x > W + this.radius ||
-          this.y < -this.radius || this.y > H + this.radius) this.reset();
+      this.age = 0;
+      this.life = rand(70, 110);
+      this.phase = rand(-0.15, 0.15);          // tiny jitter so they all head right
+      // Each ember gets its own variation on the spiral, scaled by JITTER.
+      this.spread = 1 + rand(-0.2, 0.15) * (1 + JITTER);  // wider or tighter spiral
+      this.turns = TURNS * (1 + rand(-0.08, 0.08) * JITTER);
+      this.rise = RISE * (1 + rand(-0.15, 0.15) * JITTER);
+      this.size = rand(6, 12);
+      this.alpha = rand(0.05, 0.11);
+      this.wobble = rand(0, Math.PI * 2);
+      this.dx = 0;                             // random drift, built up per frame
+      this.dy = 0;
     };
     Ember.prototype.draw = function () {
+      var t = this.age / this.life;
+      // Clockwise as seen from above: 0 = back centre (the emitter), then
+      // right, front (under), left. The first half turn (right, then down
+      // over the bottom) stays at the emitter's height; only after the
+      // bottom pass does the ember climb and the spiral tighten.
+      var bottom = 0.5 / this.turns;                // t at which it passes the bottom
+      var u = Math.max(0, (t - bottom) / (1 - bottom)); // 0 until then, 0..1 to the tip
+      var sway = Math.sin(tick / 45) * 0.35 * u;  // the upper flame sways
+      var a = this.phase + sway + t * this.turns * Math.PI * 2;
+      var r = RADIUS * this.spread * (1 - 0.8 * u);  // tightens as it climbs
+      var front = -Math.cos(a);                // 1 at the front (under), -1 at the back
+      // Flicker: a damped random walk that grows towards the tip. Scaled by
+      // SPEED so the amount of jitter doesn't change with the speed.
+      var kick = JITTER * SPEED * (0.5 + 2 * t);
+      this.dx = this.dx * (1 - 0.05 * SPEED) + rand(-1, 1) * kick;
+      this.dy = this.dy * (1 - 0.05 * SPEED) + rand(-1, 1) * kick;
+      var x = CX + Math.sin(a) * r + Math.sin(this.wobble + t * 9) * (3 + 3 * JITTER) + this.dx;
+      // +1 puts the start (the back of the first turn) exactly on BASE.
+      var y = BASE - Math.pow(u, 1.3) * this.rise + (front + 1) * r * TILT + this.dy;
+      var depth = 1 + front * 0.3;
+      var radius = Math.max(this.size * (1 - t * 0.75) * depth, 0.5);
+      var alpha = this.alpha * Math.min(1, t * 20) * Math.sqrt(1 - t) * depth;
+
       ctx.beginPath();
-      ctx.arc(this.x, this.y, Math.max(this.radius, 0), 0, Math.PI * 2, false);
-      var colour = 'hsla(' + this.hue + ', ' + this.sat + '%, ' + this.light + '%, ' + this.alpha + ')';
-      ctx.fillStyle = colour;
-      ctx.strokeStyle = colour;
-      ctx.lineWidth = this.lineWidth;
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(' + colourAt(t) + ', ' + alpha.toFixed(3) + ')';
       ctx.fill();
-      ctx.stroke();
+
+      this.age += SPEED;
+      if (this.age >= this.life) this.reset();
     };
 
     function frame() {
+      // Fade the last frame rather than clearing it, so embers leave trails.
       ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = 'hsla(0, 0%, 0%, .3)';
+      ctx.fillStyle = 'rgba(0, 0, 0, .3)';
       ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = 'lighter';
       if (embers.length < COUNT) embers.push(new Ember());
-      for (var i = embers.length; i--; ) { embers[i].update(); embers[i].draw(); }
-      tick++;
+      for (var i = embers.length; i--; ) embers[i].draw();
+      tick += SPEED;
       raf = window.requestAnimationFrame(frame);
     }
 

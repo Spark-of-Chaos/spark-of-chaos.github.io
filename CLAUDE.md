@@ -30,7 +30,7 @@ there is no build step to catch mistakes.
 | Home, game pages, 404 | `index.html`, `kabonk.html`, `fernweh.html`, `404.html` |
 | Devlog | `updates/` — `index.html`, `_template.html`, dated post files, `feed.xml` |
 | All styling | `assets/css/site.css` — tokens first, then base, then components |
-| All scripting | `assets/js/site.js` — nav, lightbox, fire canvas, video guard |
+| All scripting | `assets/js/site.js` — nav, lightbox, video guard |
 | Images and video | `assets/img/<game>/`, `assets/img/brand/`, `assets/img/team/`, `assets/video/` |
 | Fonts | `assets/fonts/` — self-hosted, see its README before touching |
 

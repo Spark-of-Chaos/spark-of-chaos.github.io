@@ -269,14 +269,18 @@ hr { border: 0; height: 1px; background: var(--line); }
   color: transparent;
   font-weight: 700;
 }
-/* Raised out of flow so the flame's base rests on the text rather than
-   straddling it; the canvas keeps its 64px slot so the footer height holds. */
-#fire { width: 32px; height: 64px; position: relative; top: -5px; }
-.fire-fallback { font-size: 1.25rem; line-height: 1; }
-[data-js] .fire-fallback { display: none; }
-@media (prefers-reduced-motion: reduce) {
-  #fire { display: none; }
-  [data-js] .fire-fallback { display: block; }
+/* Footer fire: site.js draws embers spiralling up the 32x64 canvas and hides
+   the <img>. Without JS, or under prefers-reduced-motion, the canvas stays
+   hidden and the logo's flame (flame.svg) shows instead; its margins fill the
+   same 32x64 slot so the footer height holds either way, and it is raised so
+   its base sits just below the text's centre line, where the embers start. */
+.site-footer__fire { width: 32px; height: 64px; }
+.site-footer__flame {
+  width: 21px;
+  height: 40px;
+  margin: 12px 5px;
+  position: relative;
+  top: -14px;
 }
 
 /* --- Buttons -------------------------------------------------------------- */
